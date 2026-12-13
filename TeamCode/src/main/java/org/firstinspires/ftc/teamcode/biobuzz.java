@@ -1,0 +1,136 @@
+package org.firstinspires.ftc.teamcode;
+import org.firstinspires.ftc.robotcore.external.Telemetry;
+import com.qualcomm.robotcore.hardware.Servo;
+
+import static com.qualcomm.robotcore.hardware.DcMotor.ZeroPowerBehavior.BRAKE;
+import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
+import com.qualcomm.robotcore.eventloop.opmode.OpMode;
+import com.qualcomm.robotcore.hardware.DcMotor;
+import com.qualcomm.robotcore.hardware.CRServo;
+import com.qualcomm.robotcore.hardware.DcMotorSimple;
+import com.qualcomm.robotcore.util.ElapsedTime;
+
+import android.os.SystemClock;
+
+import java.lang.Thread;
+
+@TeleOp(name = "Biobuzz", group = "StarterBot")
+public class biobuzz extends OpMode {
+
+    private DcMotor leftFrontDrive = null;
+    private DcMotor rightFrontDrive = null;
+    private CRServo leftBackDrive = null;
+    private CRServo rightBackDrive = null;
+    private DcMotor launcher = null;
+    private Servo flowerServo = null;
+    private DcMotor flowerSlide = null;
+    private CRServo windmill = null;
+
+    ElapsedTime timer = new ElapsedTime();
+
+    double leftFrontPower;
+    double rightFrontPower;
+    double leftBackPower;
+    double rightBackPower;
+
+    int flowerState = 0;
+    boolean leftBumperPressed = false;
+
+    int flowerSlideBottom = 50; // Leaves buffer for the robot to drive around
+    int flowerSlideTop = 1335;
+    double flowerServoLowest = 0.87;
+    double flowerServoLifted = 0.8;
+    double flowerServoHighest = 0.2;
+    double flowerServo45Deg = flowerServoLowest + (flowerServoHighest - flowerServoLowest) * 0.25;
+
+    Telemetry.Item joystickItem;
+
+    @Override
+    public void init() {
+        leftFrontDrive = hardwareMap.get(DcMotor.class, "frontLeft");
+        rightFrontDrive = hardwareMap.get(DcMotor.class, "frontRight");
+        leftBackDrive = hardwareMap.get(CRServo.class, "backLeft");
+        rightBackDrive = hardwareMap.get(CRServo.class, "backRight");
+        launcher = hardwareMap.get(DcMotor.class, "launcher");
+        flowerServo = hardwareMap.get(Servo.class, "flowerServo");
+        flowerSlide = hardwareMap.get(DcMotor.class, "flowerSlide");
+        windmill = hardwareMap.get(CRServo.class, "windmill");
+
+        leftFrontDrive.setDirection(DcMotor.Direction.REVERSE);
+        rightFrontDrive.setDirection(DcMotor.Direction.FORWARD);
+        leftBackDrive.setDirection(DcMotor.Direction.FORWARD);
+        rightBackDrive.setDirection(DcMotor.Direction.REVERSE);
+        launcher.setDirection(DcMotor.Direction.FORWARD);
+        flowerSlide.setDirection(DcMotor.Direction.REVERSE);
+
+        leftFrontDrive.setZeroPowerBehavior(BRAKE);
+        rightFrontDrive.setZeroPowerBehavior(BRAKE);
+    }
+
+    @Override
+    public void init_loop() {
+    }
+
+    @Override
+    public void start() {
+        telemetry.setAutoClear(false);
+
+        flowerServo.setPosition(flowerServoLowest);
+        flowerSlide.setPower(1);
+        flowerSlide.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
+        flowerSlide.setTargetPosition(0);
+        flowerSlide.setTargetPosition(flowerSlideBottom);
+        flowerSlide.setMode(DcMotor.RunMode.RUN_TO_POSITION);
+    }
+
+    @Override
+    public void loop() {
+        mecanumDrive(-gamepad1.left_stick_y, gamepad1.left_stick_x, gamepad1.right_stick_x);
+        if (gamepad1.left_bumper) {
+            if (!leftBumperPressed) {
+                leftBumperPressed = true;
+                if (flowerState == 0) {
+                    flowerSlide.setTargetPosition(0);
+                    flowerState = 1;
+                } else if (flowerState == 1) {
+                    flowerServo.setPosition(flowerServoLifted);
+                    SystemClock.sleep(100);
+                    flowerSlide.setTargetPosition(flowerSlideTop);
+                    while (flowerSlide.isBusy()) {}
+                    flowerServo.setPosition(flowerServo45Deg);
+                    flowerState = 2;
+                } else if (flowerState == 2) {
+                    flowerServo.setPosition(flowerServoHighest);
+                    flowerState = 3;
+                } else if (flowerState == 3) {
+                    flowerServo.setPosition(flowerServoLowest);
+                    SystemClock.sleep(300);
+                    flowerSlide.setTargetPosition(flowerSlideBottom);
+                    flowerState = 0;
+                }
+            }
+        } else {
+            leftBumperPressed = false;
+        }
+        launcher.setPower(gamepad1.left_trigger);
+        windmill.setPower(gamepad1.right_trigger);
+    }
+
+    @Override
+    public void stop() {
+    }
+
+    void mecanumDrive(double forward, double strafe, double rotate){
+        double denominator = Math.max(Math.abs(forward) + Math.abs(strafe) + Math.abs(rotate), 1);
+
+        leftFrontPower = (forward + strafe + rotate) / denominator;
+        rightFrontPower = (forward - strafe - rotate) / denominator;
+        leftBackPower = (forward - strafe + rotate) / denominator;
+        rightBackPower = (forward + strafe - rotate) / denominator;
+
+        leftFrontDrive.setPower(leftFrontPower);
+        rightFrontDrive.setPower(rightFrontPower);
+        leftBackDrive.setPower(leftBackPower);
+        rightBackDrive.setPower(rightBackPower);
+    }
+}
