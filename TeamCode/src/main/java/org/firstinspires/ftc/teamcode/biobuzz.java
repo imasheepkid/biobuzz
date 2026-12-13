@@ -1,5 +1,7 @@
 package org.firstinspires.ftc.teamcode;
 import org.firstinspires.ftc.robotcore.external.Telemetry;
+
+import com.qualcomm.robotcore.hardware.Gamepad;
 import com.qualcomm.robotcore.hardware.Servo;
 
 import static com.qualcomm.robotcore.hardware.DcMotor.ZeroPowerBehavior.BRAKE;
@@ -34,7 +36,9 @@ public class biobuzz extends OpMode {
     double rightBackPower;
 
     int flowerState = 0;
-    boolean leftBumperPressed = false;
+    boolean invertCtrl = false;
+    boolean flowerButtonPressed = false;
+    boolean invertCtrlPressed = false;
 
     int flowerSlideBottom = 50; // Leaves buffer for the robot to drive around
     int flowerSlideTop = 1335;
@@ -65,6 +69,7 @@ public class biobuzz extends OpMode {
 
         leftFrontDrive.setZeroPowerBehavior(BRAKE);
         rightFrontDrive.setZeroPowerBehavior(BRAKE);
+        launcher.setZeroPowerBehavior(BRAKE);
     }
 
     @Override
@@ -85,10 +90,15 @@ public class biobuzz extends OpMode {
 
     @Override
     public void loop() {
-        mecanumDrive(-gamepad1.left_stick_y, gamepad1.left_stick_x, gamepad1.right_stick_x);
+        if (invertCtrl) {
+            mecanumDrive(gamepad1.left_stick_y, -gamepad1.left_stick_x, gamepad1.right_stick_x);
+        } else {
+            mecanumDrive(-gamepad1.left_stick_y, gamepad1.left_stick_x, gamepad1.right_stick_x);
+        }
+
         if (gamepad1.left_bumper) {
-            if (!leftBumperPressed) {
-                leftBumperPressed = true;
+            if (!flowerButtonPressed) {
+                flowerButtonPressed = true;
                 if (flowerState == 0) {
                     flowerSlide.setTargetPosition(0);
                     flowerState = 1;
@@ -110,10 +120,31 @@ public class biobuzz extends OpMode {
                 }
             }
         } else {
-            leftBumperPressed = false;
+            flowerButtonPressed = false;
         }
-        launcher.setPower(gamepad1.left_trigger);
-        windmill.setPower(gamepad1.right_trigger);
+
+        launcher.setPower(gamepad1.left_trigger - gamepad1.right_trigger);
+        windmill.setPower(gamepad1.right_bumper ? 1.0 : 0.0);
+
+        if (gamepad1.left_stick_button || gamepad1.right_stick_button) {
+            if (!invertCtrlPressed) {
+                invertCtrlPressed = true;
+                invertCtrl = !invertCtrl;
+            }
+        } else {
+            invertCtrlPressed = false;
+        }
+
+        if (invertCtrl) {
+            if (!gamepad1.isRumbling()) {
+                gamepad1.runRumbleEffect(new Gamepad.RumbleEffect.Builder()
+                        .addStep(1, 1, 1)
+                        .addStep(0, 0, 499)
+                        .build());
+            }
+        } else {
+            gamepad1.stopRumble();
+        }
     }
 
     @Override
