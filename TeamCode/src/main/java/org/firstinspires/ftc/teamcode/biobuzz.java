@@ -8,8 +8,8 @@ import static com.qualcomm.robotcore.hardware.DcMotor.ZeroPowerBehavior.BRAKE;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.hardware.DcMotor;
+import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.CRServo;
-import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.util.ElapsedTime;
 
 import android.os.SystemClock;
@@ -23,10 +23,11 @@ public class biobuzz extends OpMode {
     private DcMotor rightFrontDrive = null;
     private CRServo leftBackDrive = null;
     private CRServo rightBackDrive = null;
-    private DcMotor launcher = null;
+    private DcMotorEx launcher = null;
     private Servo flowerServo = null;
     private DcMotor flowerSlide = null;
     private CRServo windmill = null;
+    private CRServo flowerIntake = null;
 
     ElapsedTime timer = new ElapsedTime();
 
@@ -47,6 +48,9 @@ public class biobuzz extends OpMode {
     double flowerServoHighest = 0.2;
     double flowerServo45Deg = flowerServoLowest + (flowerServoHighest - flowerServoLowest) * 0.25;
 
+    // Max possible RPM: 312 * 19.2 = 5990.4 RPM, velocity = RPM * 28 / 60
+    double launcherVelocity = 3000 * 28.0 / 60.0;
+
     Telemetry.Item joystickItem;
 
     @Override
@@ -55,9 +59,10 @@ public class biobuzz extends OpMode {
         rightFrontDrive = hardwareMap.get(DcMotor.class, "frontRight");
         leftBackDrive = hardwareMap.get(CRServo.class, "backLeft");
         rightBackDrive = hardwareMap.get(CRServo.class, "backRight");
-        launcher = hardwareMap.get(DcMotor.class, "launcher");
+        launcher = hardwareMap.get(DcMotorEx.class, "launcher");
         flowerServo = hardwareMap.get(Servo.class, "flowerServo");
         flowerSlide = hardwareMap.get(DcMotor.class, "flowerSlide");
+        flowerIntake = hardwareMap.get(CRServo.class, "flowerIntake");
         windmill = hardwareMap.get(CRServo.class, "windmill");
 
         leftFrontDrive.setDirection(DcMotor.Direction.REVERSE);
@@ -66,6 +71,7 @@ public class biobuzz extends OpMode {
         rightBackDrive.setDirection(DcMotor.Direction.REVERSE);
         launcher.setDirection(DcMotor.Direction.FORWARD);
         flowerSlide.setDirection(DcMotor.Direction.REVERSE);
+        flowerIntake.setDirection(CRServo.Direction.REVERSE);
 
         leftFrontDrive.setZeroPowerBehavior(BRAKE);
         rightFrontDrive.setZeroPowerBehavior(BRAKE);
@@ -78,8 +84,6 @@ public class biobuzz extends OpMode {
 
     @Override
     public void start() {
-        telemetry.setAutoClear(false);
-
         flowerServo.setPosition(flowerServoLowest);
         flowerSlide.setPower(1);
         flowerSlide.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
@@ -96,7 +100,7 @@ public class biobuzz extends OpMode {
             mecanumDrive(-gamepad1.left_stick_y, gamepad1.left_stick_x, gamepad1.right_stick_x);
         }
 
-        if (gamepad1.left_bumper) {
+        if (gamepad1.ps) {
             if (!flowerButtonPressed) {
                 flowerButtonPressed = true;
                 if (flowerState == 0) {
@@ -123,8 +127,14 @@ public class biobuzz extends OpMode {
             flowerButtonPressed = false;
         }
 
-        launcher.setPower(gamepad1.left_trigger - gamepad1.right_trigger);
         windmill.setPower(gamepad1.right_bumper ? 1.0 : 0.0);
+        flowerIntake.setPower(gamepad1.left_bumper ? 1.0 : 0.0);
+        if (gamepad1.left_bumper) { // Full-power intake
+            launcher.setPower(1);
+        } else {
+            launcher.setVelocity(launcherVelocity * (gamepad1.left_trigger - gamepad1.right_trigger));
+        }
+
 
         if (gamepad1.left_stick_button || gamepad1.right_stick_button) {
             if (!invertCtrlPressed) {
@@ -145,6 +155,15 @@ public class biobuzz extends OpMode {
         } else {
             gamepad1.stopRumble();
         }
+
+        double actualLauncherVelocity = launcher.getVelocity();
+        telemetry.addData(
+                "Launcher Velocity",
+                "%.1f%% (%.0f RPM)",
+                actualLauncherVelocity / 2795.52 * 100,
+                actualLauncherVelocity * 60.0 / 28.0
+        );
+        telemetry.update();
     }
 
     @Override
