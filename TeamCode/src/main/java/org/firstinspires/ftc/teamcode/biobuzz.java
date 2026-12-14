@@ -40,6 +40,7 @@ public class biobuzz extends OpMode {
     boolean invertCtrl = false;
     boolean flowerButtonPressed = false;
     boolean invertCtrlPressed = false;
+    double triggerSum = 0;
 
     int flowerSlideBottom = 50; // Leaves buffer for the robot to drive around
     int flowerSlideTop = 1335;
@@ -127,14 +128,14 @@ public class biobuzz extends OpMode {
             flowerButtonPressed = false;
         }
 
-        windmill.setPower(gamepad1.right_bumper ? 1.0 : 0.0);
-        flowerIntake.setPower(gamepad1.left_bumper ? 1.0 : 0.0);
-        if (gamepad1.left_bumper) { // Full-power intake
-            launcher.setPower(1);
-        } else {
-            launcher.setVelocity(launcherVelocity * (gamepad1.left_trigger - gamepad1.right_trigger));
+        triggerSum = gamepad1.left_trigger - gamepad1.right_trigger;
+        flowerIntake.setPower(triggerSum > 0 ? 1.0 : 0.0);
+        windmill.setPower(triggerSum < 0 ? -1 : (gamepad1.right_bumper ? 1.0 : 0.0));
+        if (gamepad1.left_bumper) { // Launch
+            launcher.setVelocity(launcherVelocity);
+        } else { // Intake or Exhaust
+            launcher.setPower(triggerSum);
         }
-
 
         if (gamepad1.left_stick_button || gamepad1.right_stick_button) {
             if (!invertCtrlPressed) {
