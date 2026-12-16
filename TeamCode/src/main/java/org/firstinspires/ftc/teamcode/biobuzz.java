@@ -43,7 +43,7 @@ public class biobuzz extends OpMode {
     double triggerSum = 0;
 
     int flowerSlideBottom = 50; // Leaves buffer for the robot to drive around
-    int flowerSlideTop = 1335;
+    int flowerSlideTop = 1350;
     double flowerServoLowest = 0.87;
     double flowerServoLifted = 0.8;
     double flowerServoHighest = 0.2;
@@ -77,20 +77,32 @@ public class biobuzz extends OpMode {
         leftFrontDrive.setZeroPowerBehavior(BRAKE);
         rightFrontDrive.setZeroPowerBehavior(BRAKE);
         launcher.setZeroPowerBehavior(BRAKE);
+
+        flowerSlide.setPower(0);
+        flowerSlide.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
+        flowerSlide.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
+        flowerSlide.setMode(DcMotor.RunMode.RUN_TO_POSITION);
+        flowerSlide.setTargetPosition(0);
     }
 
     @Override
     public void init_loop() {
+        telemetry.addData("flowerSlide position", flowerSlide.getCurrentPosition());
     }
 
     @Override
     public void start() {
-        flowerServo.setPosition(flowerServoLowest);
         flowerSlide.setPower(1);
-        flowerSlide.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
-        flowerSlide.setTargetPosition(0);
         flowerSlide.setTargetPosition(flowerSlideBottom);
-        flowerSlide.setMode(DcMotor.RunMode.RUN_TO_POSITION);
+        flowerServo.setPosition(flowerServoLowest);
+    }
+
+    private void moveFlowerSmoothly(double from, double to, int steps, int duration) {
+        for (int i = 0; i < steps; i++) {
+            double position = from + (to - from) * i / (steps - 1.0);
+            flowerServo.setPosition(position);
+            SystemClock.sleep(duration / steps);
+        }
     }
 
     @Override
@@ -108,11 +120,12 @@ public class biobuzz extends OpMode {
                     flowerSlide.setTargetPosition(0);
                     flowerState = 1;
                 } else if (flowerState == 1) {
-                    flowerServo.setPosition(flowerServoLifted);
-                    SystemClock.sleep(100);
-                    flowerSlide.setTargetPosition(flowerSlideTop);
+                    flowerSlide.setTargetPosition(flowerSlideBottom);
                     while (flowerSlide.isBusy()) {}
-                    flowerServo.setPosition(flowerServo45Deg);
+                    moveFlowerSmoothly(flowerServoLowest, flowerServoLifted, 10, 500);
+                    flowerSlide.setTargetPosition(flowerSlideTop);
+                    while (flowerSlide.getCurrentPosition() < 300) {}
+                    moveFlowerSmoothly(flowerServoLifted, flowerServo45Deg, 10, 200);
                     flowerState = 2;
                 } else if (flowerState == 2) {
                     flowerServo.setPosition(flowerServoHighest);
