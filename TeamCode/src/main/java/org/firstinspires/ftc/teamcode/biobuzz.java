@@ -43,14 +43,14 @@ public class biobuzz extends OpMode {
     double triggerSum = 0;
 
     int flowerSlideBottom = 50; // Leaves buffer for the robot to drive around
-    int flowerSlideTop = 1350;
-    double flowerServoLowest = 0.87;
-    double flowerServoLifted = 0.8;
-    double flowerServoHighest = 0.2;
+    int flowerSlideTop = 1260;
+    double flowerServoLowest = 0.82;
+    double flowerServoLifted = flowerServoLowest - 0.07;
+    double flowerServoHighest = flowerServoLowest - 0.67;
     double flowerServo45Deg = flowerServoLowest + (flowerServoHighest - flowerServoLowest) * 0.25;
 
     // Max possible RPM: 312 * 19.2 = 5990.4 RPM, velocity = RPM * 28 / 60
-    double launcherVelocity = 3000 * 28.0 / 60.0;
+    double launcherVelocity = 2900 * 28.0 / 60.0;
 
     Telemetry.Item joystickItem;
 
@@ -109,8 +109,10 @@ public class biobuzz extends OpMode {
     public void loop() {
         if (invertCtrl) {
             mecanumDrive(gamepad1.left_stick_y, -gamepad1.left_stick_x, gamepad1.right_stick_x);
+            // mecanumDrive(gamepad1.left_stick_y, -gamepad1.right_stick_x, gamepad1.left_stick_x);
         } else {
             mecanumDrive(-gamepad1.left_stick_y, gamepad1.left_stick_x, gamepad1.right_stick_x);
+            // mecanumDrive(-gamepad1.left_stick_y, gamepad1.right_stick_x, gamepad1.left_stick_x);
         }
 
         if (gamepad1.ps) {
@@ -157,6 +159,11 @@ public class biobuzz extends OpMode {
             }
         } else {
             invertCtrlPressed = false;
+        }
+
+        if (gamepad1.options) {
+            flowerSlide.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
+            flowerSlide.setMode(DcMotor.RunMode.RUN_TO_POSITION);
         }
 
         if (invertCtrl) {
